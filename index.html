@@ -1,0 +1,122 @@
+<!DOCTYPE html>
+<html lang="ti">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>AI Multi-Asset Pro - Fixed</title>
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+Ethiopic:wght@400;700&display=swap" rel="stylesheet">
+    <style>
+        body { font-family: 'Noto Sans Ethiopic', sans-serif; background: #06080a; color: #e1e1e1; margin: 0; padding: 10px; }
+        .dashboard { max-width: 1200px; margin: auto; display: grid; grid-template-columns: 1fr 1fr; gap: 15px; }
+        .card { background: #12161a; padding: 15px; border-radius: 12px; border: 1px solid #222; box-shadow: 0 4px 20px rgba(0,0,0,0.4); }
+        .price-text { font-size: 28px; font-weight: bold; margin: 5px 0; color: #aaa; }
+        .up { color: #0ecb81 !important; }
+        .down { color: #f6465d !important; }
+        .ai-status { padding: 15px; border-radius: 10px; margin-top: 10px; border-left: 6px solid #f0b90b; background: #1a1e23; font-size: 14px; }
+        canvas { max-height: 160px; }
+        .bank-tag { color: #f0b90b; font-weight: bold; font-size: 11px; }
+        .news-item { border-bottom: 1px solid #222; padding: 8px 0; font-size: 13px; color: #888; }
+        @media (max-width: 800px) { .dashboard { grid-template-columns: 1fr; } }
+    </style>
+</head>
+<body>
+
+<div class="dashboard">
+    <div class="card">
+        <h3>BTC/USD (Crypto)</h3>
+        <div id="btcPrice" class="price-text">Loading BTC...</div>
+        <canvas id="btcChart"></canvas>
+        <div id="btcAI" class="ai-status">AI Analyzing...</div>
+    </div>
+
+    <div class="card">
+        <h3>GOLD/USD (XAU)</h3>
+        <div id="goldPrice" class="price-text">Loading Gold...</div>
+        <canvas id="goldChart"></canvas>
+        <div id="goldAI" class="ai-status">AI Analyzing...</div>
+    </div>
+
+    <div class="card" style="grid-column: 1 / -1;">
+        <h3>🏦 ዓበይቲ ባንክታት ዜና (Bank Insights)</h3>
+        <div id="newsFeed">
+            <div class="news-item"><span class="bank-tag">FED:</span> Interest rates steady, monitoring inflation data.</div>
+            <div class="news-item"><span class="bank-tag">J.P. MORGAN:</span> Bullish outlook on Gold for 2024.</div>
+        </div>
+    </div>
+</div>
+
+<script>
+    let btcHistory = [], goldHistory = [];
+    let lastBtcPrice = 0, lastGoldPrice = 0;
+
+    function createChart(id, color) {
+        return new Chart(document.getElementById(id), {
+            type: 'line',
+            data: { labels: [], datasets: [{ data: [], borderColor: color, borderWidth: 2, tension: 0.3, pointRadius: 0 }] },
+            options: { plugins: { legend: { display: false } }, scales: { x: { display: false }, y: { grid: { display: false } } } }
+        });
+    }
+
+    const btcChart = createChart('btcChart', '#f0b90b');
+    const goldChart = createChart('goldChart', '#ffD700');
+
+    async function updateData() {
+        try {
+            // 1. ቢትኮይን (Fixed URL)
+            const btcRes = await fetch('https://api.coingecko.com/api/v3/simple/price?ids=bitcoin&vs_currencies=usd');
+            const btcData = await btcRes.json();
+            const btc = btcData.bitcoin.usd;
+
+            // 2. ወርቂ (Reliable Gold API)
+            const goldRes = await fetch('https://api.gold-api.com/price/XAU');
+            const goldData = await goldRes.json();
+            const gold = goldData.price;
+
+            // Update UI
+            process('BTC', btc, btcHistory, btcChart, 'btcPrice', 'btcAI', lastBtcPrice);
+            process('GOLD', gold, goldHistory, goldChart, 'goldPrice', 'goldAI', lastGoldPrice);
+
+            lastBtcPrice = btc;
+            lastGoldPrice = gold;
+
+        } catch (e) { 
+            console.error("Fetch Error:", e);
+            document.getElementById('btcPrice').innerText = "Reconnecting...";
+        }
+    }
+
+    function process(name, price, history, chart, priceId, aiId, lastP) {
+        const div = document.getElementById(priceId);
+        div.innerText = "$" + price.toLocaleString();
+        
+        if (lastP !== 0) div.className = price > lastP ? "price-text up" : "price-text down";
+
+        history.push(price);
+        if(history.length > 20) history.shift();
+
+        chart.data.labels.push("");
+        chart.data.datasets[0].data.push(price);
+        if(chart.data.labels.length > 20) { chart.data.labels.shift(); chart.data.datasets[0].data.shift(); }
+        chart.update();
+
+        // AI Logic
+        const aiDiv = document.getElementById(aiId);
+        if (lastP !== 0) {
+            if (price > lastP) {
+                aiDiv.innerText = `🚀 ${name} ንላዕሊ ገጹ ይምርሽ ኣሎ (Bullish)።`;
+                aiDiv.style.borderLeftColor = "#0ecb81";
+            } else if (price < lastP) {
+                aiDiv.innerText = `⚠️ ${name} ይጎድል ኣሎ (Bearish)። ጽናሕ።`;
+                aiDiv.style.borderLeftColor = "#f6465d";
+            }
+        }
+    }
+
+    // በብ 10 ሴኮንድ ሓበሬታ የሐድስ
+    setInterval(updateData, 10000);
+    updateData(); // ጅምር
+</script>
+
+</body>
+</html>

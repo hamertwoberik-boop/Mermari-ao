@@ -3,119 +3,133 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>AI Multi-Asset Pro - Fixed</title>
+    <title>AI Alpha Pro - Real-Time Dashboard</title>
     <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
     <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+Ethiopic:wght@400;700&display=swap" rel="stylesheet">
     <style>
-        body { font-family: 'Noto Sans Ethiopic', sans-serif; background: #06080a; color: #e1e1e1; margin: 0; padding: 10px; }
-        .dashboard { max-width: 1200px; margin: auto; display: grid; grid-template-columns: 1fr 1fr; gap: 15px; }
-        .card { background: #12161a; padding: 15px; border-radius: 12px; border: 1px solid #222; box-shadow: 0 4px 20px rgba(0,0,0,0.4); }
-        .price-text { font-size: 28px; font-weight: bold; margin: 5px 0; color: #aaa; }
-        .up { color: #0ecb81 !important; }
-        .down { color: #f6465d !important; }
-        .ai-status { padding: 15px; border-radius: 10px; margin-top: 10px; border-left: 6px solid #f0b90b; background: #1a1e23; font-size: 14px; }
-        canvas { max-height: 160px; }
-        .bank-tag { color: #f0b90b; font-weight: bold; font-size: 11px; }
-        .news-item { border-bottom: 1px solid #222; padding: 8px 0; font-size: 13px; color: #888; }
+        body { font-family: 'Noto Sans Ethiopic', sans-serif; background: #050708; color: #e1e1e1; margin: 0; padding: 10px; }
+        .dashboard { max-width: 1200px; margin: auto; display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+        .card { background: #111518; padding: 15px; border-radius: 12px; border: 1px solid #222; }
+        .price-text { font-size: 32px; font-weight: bold; margin: 5px 0; letter-spacing: -1px; }
+        .up { color: #0ecb81 !important; text-shadow: 0 0 10px rgba(14,203,129,0.3); }
+        .down { color: #f6465d !important; text-shadow: 0 0 10px rgba(246,70,93,0.3); }
+        .ai-box { padding: 15px; border-radius: 10px; margin-top: 10px; border-left: 6px solid #555; background: #181c20; font-size: 15px; transition: 0.4s; min-height: 80px; }
+        .flash-buy { border-left-color: #0ecb81; background: #13241a; }
+        .flash-sell { border-left-color: #f6465d; background: #241315; }
+        canvas { max-height: 150px; }
+        .news-section { grid-column: 1 / -1; background: #0d1113; padding: 15px; border-radius: 10px; border: 1px solid #222; }
+        .bank-tag { color: #f0b90b; font-weight: bold; font-size: 11px; margin-right: 5px; }
         @media (max-width: 800px) { .dashboard { grid-template-columns: 1fr; } }
     </style>
 </head>
 <body>
 
 <div class="dashboard">
+    <!-- Bitcoin Section -->
     <div class="card">
-        <h3>BTC/USD (Crypto)</h3>
-        <div id="btcPrice" class="price-text">Loading BTC...</div>
+        <h3 style="color:#f0b90b">BTC/USD (Crypto Whales)</h3>
+        <div id="btcPrice" class="price-text">Loading...</div>
         <canvas id="btcChart"></canvas>
-        <div id="btcAI" class="ai-status">AI Analyzing...</div>
+        <div id="btcAI" class="ai-box">AI Scanning Bitcoin Whales...</div>
     </div>
 
+    <!-- Gold Section -->
     <div class="card">
-        <h3>GOLD/USD (XAU)</h3>
-        <div id="goldPrice" class="price-text">Loading Gold...</div>
+        <h3 style="color:#ffd700">GOLD/USD (Bank Asset)</h3>
+        <div id="goldPrice" class="price-text">Loading...</div>
         <canvas id="goldChart"></canvas>
-        <div id="goldAI" class="ai-status">AI Analyzing...</div>
+        <div id="goldAI" class="ai-box">AI Scanning Central Banks...</div>
     </div>
 
-    <div class="card" style="grid-column: 1 / -1;">
-        <h3>🏦 ዓበይቲ ባንክታት ዜና (Bank Insights)</h3>
-        <div id="newsFeed">
-            <div class="news-item"><span class="bank-tag">FED:</span> Interest rates steady, monitoring inflation data.</div>
-            <div class="news-item"><span class="bank-tag">J.P. MORGAN:</span> Bullish outlook on Gold for 2024.</div>
+    <!-- News Section -->
+    <div class="news-section">
+        <h4 style="margin:0 0 10px 0; color:#848e9c">🏦 Institutional News Flow</h4>
+        <div id="newsLine" style="font-size: 13px; color: #aaa;">
+            <p><span class="bank-tag">FED:</span> Markets awaiting inflation report. Volatility expected.</p>
+            <p><span class="bank-tag">J.P. MORGAN:</span> Big institutions are increasing Bitcoin exposure.</p>
         </div>
     </div>
 </div>
 
 <script>
-    let btcHistory = [], goldHistory = [];
-    let lastBtcPrice = 0, lastGoldPrice = 0;
+    let btcMem = [], goldMem = [];
+    let btcLastTrend = "", goldLastTrend = "";
 
     function createChart(id, color) {
         return new Chart(document.getElementById(id), {
             type: 'line',
             data: { labels: [], datasets: [{ data: [], borderColor: color, borderWidth: 2, tension: 0.3, pointRadius: 0 }] },
-            options: { plugins: { legend: { display: false } }, scales: { x: { display: false }, y: { grid: { display: false } } } }
+            options: { plugins: { legend: { display: false } }, scales: { x: { display: false }, y: { grid: { display: false }, ticks: { color: '#444' } } } }
         });
     }
 
     const btcChart = createChart('btcChart', '#f0b90b');
     const goldChart = createChart('goldChart', '#ffD700');
 
-    async function updateData() {
+    async function updateMarkets() {
         try {
-            // 1. ቢትኮይን (Fixed URL)
+            // BTC Price
             const btcRes = await fetch('https://api.coingecko.com/api/v3/simple/price?ids=bitcoin&vs_currencies=usd');
             const btcData = await btcRes.json();
             const btc = btcData.bitcoin.usd;
 
-            // 2. ወርቂ (Reliable Gold API)
+            // Gold Price (Reliable Source)
             const goldRes = await fetch('https://api.gold-api.com/price/XAU');
             const goldData = await goldRes.json();
             const gold = goldData.price;
 
-            // Update UI
-            process('BTC', btc, btcHistory, btcChart, 'btcPrice', 'btcAI', lastBtcPrice);
-            process('GOLD', gold, goldHistory, goldChart, 'goldPrice', 'goldAI', lastGoldPrice);
+            processAsset('BTC', btc, btcMem, btcChart, 'btcPrice', 'btcAI', btcLastTrend);
+            processAsset('GOLD', gold, goldMem, goldChart, 'goldPrice', 'goldAI', goldLastTrend);
 
-            lastBtcPrice = btc;
-            lastGoldPrice = gold;
+            // Update trend for next check
+            if(btcMem.length > 1) btcLastTrend = btc > btcMem[btcMem.length-2] ? "UP" : "DOWN";
+            if(goldMem.length > 1) goldLastTrend = gold > goldMem[goldMem.length-2] ? "UP" : "DOWN";
 
-        } catch (e) { 
-            console.error("Fetch Error:", e);
-            document.getElementById('btcPrice').innerText = "Reconnecting...";
-        }
+        } catch (e) { console.log("System Syncing..."); }
     }
 
-    function process(name, price, history, chart, priceId, aiId, lastP) {
-        const div = document.getElementById(priceId);
-        div.innerText = "$" + price.toLocaleString();
-        
-        if (lastP !== 0) div.className = price > lastP ? "price-text up" : "price-text down";
+    function processAsset(name, price, memory, chart, priceId, aiId, lastT) {
+        const pDiv = document.getElementById(priceId);
+        const aiDiv = document.getElementById(aiId);
+        const prev = memory[memory.length - 1];
 
-        history.push(price);
-        if(history.length > 20) history.shift();
+        // Update Price UI
+        pDiv.innerText = "$" + price.toLocaleString();
+        if (prev) pDiv.className = price > prev ? "price-text up" : "price-text down";
+
+        memory.push(price);
+        if (memory.length > 20) memory.shift();
 
         chart.data.labels.push("");
         chart.data.datasets[0].data.push(price);
-        if(chart.data.labels.length > 20) { chart.data.labels.shift(); chart.data.datasets[0].data.shift(); }
+        if (chart.data.labels.length > 20) { chart.data.labels.shift(); chart.data.datasets[0].data.shift(); }
         chart.update();
 
-        // AI Logic
-        const aiDiv = document.getElementById(aiId);
-        if (lastP !== 0) {
-            if (price > lastP) {
-                aiDiv.innerText = `🚀 ${name} ንላዕሊ ገጹ ይምርሽ ኣሎ (Bullish)።`;
-                aiDiv.style.borderLeftColor = "#0ecb81";
-            } else if (price < lastP) {
-                aiDiv.innerText = `⚠️ ${name} ይጎድል ኣሎ (Bearish)። ጽናሕ።`;
-                aiDiv.style.borderLeftColor = "#f6465d";
-            }
+        // --- AI REVERSAL LOGIC (The Brain) ---
+        let currentT = price > prev ? "UP" : "DOWN";
+        let status = "";
+        
+        if (lastT === "UP" && currentT === "DOWN") {
+            aiDiv.className = "ai-box flash-sell";
+            status = `🚨 ${name} ALERT: ዕዳጋ ንላዕሊ ክኸይድ ጸኒሑ ሕጂ ኣንፈቱ ይቕይር ኣሎ። ሕጂ ውጻእ (EXIT NOW)!`;
+        } else if (lastT === "DOWN" && currentT === "UP") {
+            aiDiv.className = "ai-box flash-buy";
+            status = `🚀 ${name} SIGNAL: ዕዳጋ ካብ ምውራድ ናብ ምድያብ ይልወጥ ኣሎ። ሕጂ እዋን ምእታው እዩ (BUY)!`;
+        } else if (currentT === "UP") {
+            aiDiv.className = "ai-box";
+            status = `📈 ${name} Analysis: ዕዳጋ ጽቡቕ ኣንፈት ሒዙ ይድይብ ኣሎ። ትካላት ይዕድጉ ኣለዉ።`;
+        } else {
+            aiDiv.className = "ai-box";
+            status = `📉 ${name} Analysis: ዋጋ ገና ኣብ ምውራድ ይርከብ። ኣይትህወኽ፡ ክሳብ ዝረግእ ተጸበ።`;
         }
+        
+        if (!prev) status = `🔍 AI Scanning ${name} Market... ዳታ ይእከብ ኣሎ።`;
+        aiDiv.innerText = status;
     }
 
-    // በብ 10 ሴኮንድ ሓበሬታ የሐድስ
-    setInterval(updateData, 10000);
-    updateData(); // ጅምር
+    // በብ 5 ሴኮንድ (ዝያዳ ቅልጡፍ)
+    setInterval(updateMarkets, 5000);
+    updateMarkets();
 </script>
 
 </body>
